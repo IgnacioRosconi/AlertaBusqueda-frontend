@@ -9,12 +9,14 @@ import {
   Row,
 } from "react-bootstrap";
 import { Link } from "react-router-dom";
+import { generarHash } from "../utils/password";
 
 function CrearCuenta() {
   const [formulario, setFormulario] = useState({
     nombre: "",
     apellido: "",
     correo: "",
+    password: "",
   });
 
   const [formularioValidado, setFormularioValidado] = useState(false);
@@ -37,7 +39,7 @@ function CrearCuenta() {
     setFormularioValidado(false);
   }
 
-  function enviarFormulario(e) {
+  async function enviarFormulario(e) {
     e.preventDefault();
 
     setErrorRegistro("");
@@ -46,6 +48,7 @@ function CrearCuenta() {
     const nombre = formulario.nombre.trim();
     const apellido = formulario.apellido.trim();
     const correo = formulario.correo.trim().toLowerCase();
+    const password = formulario.password;
 
     const soloLetras = /^\p{L}+(?: +\p{L}+)*$/u;
 
@@ -58,7 +61,10 @@ function CrearCuenta() {
       setErrorRegistro("Ingresá un nombre y apellido válidos.");
       return;
     }
-
+    if (password.length < 8 || password.length > 128) {
+      setErrorRegistro("La contraseña debe tener entre 8 y 128 caracteres.");
+      return;
+    }
     try {
       const usuarios = JSON.parse(
         localStorage.getItem("usuariosAlertaBusqueda") || "[]",
@@ -71,14 +77,18 @@ function CrearCuenta() {
       const existe = usuarios.some((usuario) => usuario.correo === correo);
 
       if (existe) {
-        setErrorRegistro("Ese correo ya está registrado.");
+        setErrorRegistro("Este correo ya está registrado.");
         return;
       }
+
+      const { salt, hash } = await generarHash(password);
 
       const nuevoUsuario = {
         nombre,
         apellido,
         correo,
+        salt,
+        passwordHash: hash,
       };
 
       localStorage.setItem(
@@ -149,6 +159,20 @@ function CrearCuenta() {
                         value={formulario.correo}
                         onChange={cambiarCampo}
                         required
+                      />
+                    </Form.Group>
+                    <Form.Group as={Col} xs={12}>
+                      <Form.Label>Contraseña</Form.Label>
+                      <Form.Control
+                        type="password"
+                        name="password"
+                        placeholder="Ingresá tu contraseña"
+                        value={formulario.password}
+                        onChange={cambiarCampo}
+                        required
+                        minLength={8}
+                        maxLength={128}
+                        autoComplete="new-password"
                       />
                     </Form.Group>
                   </Row>
