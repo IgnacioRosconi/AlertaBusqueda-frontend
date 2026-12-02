@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { generarHash } from "../utils/password";
 import {
   Alert,
   Button,
@@ -12,9 +13,10 @@ import {
 
 function IniciarSesion() {
   const [correo, setCorreo] = useState("");
+  const [password, setPassword] = useState("");
   const [aviso, setAviso] = useState(null);
 
-  function enviarFormulario(e) {
+  async function enviarFormulario(e) {
     e.preventDefault();
 
     setAviso(null);
@@ -37,21 +39,43 @@ function IniciarSesion() {
       if (!usuarioEncontrado) {
         setAviso({
           tipo: "warning",
-          mensaje: "No existe una cuenta registrada con ese correo.",
+          mensaje: "Correo o contraseña incorrectos.",
+        });
+        return;
+      }
+
+      if (!usuarioEncontrado.passwordHash || !usuarioEncontrado.salt) {
+        setAviso({
+          tipo: "warning",
+          mensaje: "Esta cuenta no tiene una contraseña registrada.",
+        });
+        return;
+      }
+
+      const { hash } = await generarHash(password, usuarioEncontrado.salt);
+
+      if (hash !== usuarioEncontrado.passwordHash) {
+        setAviso({
+          tipo: "danger",
+          mensaje: "Correo o contraseña incorrectos.",
         });
         return;
       }
 
       sessionStorage.setItem(
         "sesionAlertaBusqueda",
-        JSON.stringify(usuarioEncontrado),
+        JSON.stringify({
+          nombre: usuarioEncontrado.nombre,
+          apellido: usuarioEncontrado.apellido,
+          correo: usuarioEncontrado.correo,
+        }),
       );
 
       window.dispatchEvent(new Event("sesionAlertaBusquedaActualizada"));
 
       setAviso({
         tipo: "success",
-        mensaje: "Sesión de prueba iniciada correctamente.",
+        mensaje: "Sesión iniciada correctamente.",
       });
     } catch {
       setAviso({
@@ -96,6 +120,28 @@ function IniciarSesion() {
                         setAviso(null);
                       }}
                       required
+                    />
+                  </Form.Group>
+
+                  <Form.Group className="mb-4">
+                    <Form.Label htmlFor="password-inicio-sesion">
+                      Contraseña
+                    </Form.Label>
+
+                    <Form.Control
+                      type="password"
+                      id="password-inicio-sesion"
+                      name="password"
+                      placeholder="Ingresá tu contraseña"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setAviso(null);
+                      }}
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      autoComplete="current-password"
                     />
                   </Form.Group>
 
