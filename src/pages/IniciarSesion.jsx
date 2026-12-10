@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { generarHash } from "../utils/password";
+import api from "../services/api";
 import {
   Alert,
   Button,
@@ -16,74 +16,41 @@ function IniciarSesion() {
   const [password, setPassword] = useState("");
   const [aviso, setAviso] = useState(null);
 
-  async function enviarFormulario(e) {
-    e.preventDefault();
+ async function enviarFormulario(e) {
+  e.preventDefault();
+  setAviso(null);
 
-    setAviso(null);
+  try {
+    const { data } = await api.post("/auth/login", {
+      correo: correo.trim().toLowerCase(),
+      password,
+    });
 
-    const correoIngresado = correo.trim().toLowerCase();
+    sessionStorage.setItem(
+      "sesionAlertaBusqueda",
+      JSON.stringify({
+        ...data.usuario,
+        access_token: data.access_token,
+      }),
+    );
 
-    try {
-      const usuarios = JSON.parse(
-        localStorage.getItem("usuariosAlertaBusqueda") || "[]",
-      );
+    window.dispatchEvent(new Event("sesionAlertaBusquedaActualizada"));
+    setPassword("");
+    setAviso({ tipo: "success", mensaje: "Sesión iniciada correctamente." });
+  } catch (error) {
+    let mensaje = "No se pudo iniciar sesión. Intentá nuevamente.";
 
-      if (!Array.isArray(usuarios)) {
-        throw new Error("Datos de usuarios inválidos");
-      }
-
-      const usuarioEncontrado = usuarios.find(
-        (usuario) => usuario.correo === correoIngresado,
-      );
-
-      if (!usuarioEncontrado) {
-        setAviso({
-          tipo: "warning",
-          mensaje: "Correo o contraseña incorrectos.",
-        });
-        return;
-      }
-
-      if (!usuarioEncontrado.passwordHash || !usuarioEncontrado.salt) {
-        setAviso({
-          tipo: "warning",
-          mensaje: "Esta cuenta no tiene una contraseña registrada.",
-        });
-        return;
-      }
-
-      const { hash } = await generarHash(password, usuarioEncontrado.salt);
-
-      if (hash !== usuarioEncontrado.passwordHash) {
-        setAviso({
-          tipo: "danger",
-          mensaje: "Correo o contraseña incorrectos.",
-        });
-        return;
-      }
-
-      sessionStorage.setItem(
-        "sesionAlertaBusqueda",
-        JSON.stringify({
-          nombre: usuarioEncontrado.nombre,
-          apellido: usuarioEncontrado.apellido,
-          correo: usuarioEncontrado.correo,
-        }),
-      );
-
-      window.dispatchEvent(new Event("sesionAlertaBusquedaActualizada"));
-
-      setAviso({
-        tipo: "success",
-        mensaje: "Sesión iniciada correctamente.",
-      });
-    } catch {
-      setAviso({
-        tipo: "danger",
-        mensaje: "No se pudo verificar la cuenta. Intentá nuevamente.",
-      });
+    if (!error.response) {
+      mensaje = "No se pudo conectar con el backend.";
+    } else if (error.response.status === 401) {
+      mensaje = "Correo o contraseña incorrectos.";
+    } else if (error.response.status === 400) {
+      mensaje = "Revisá el formato del correo y la longitud de la contraseña.";
     }
+
+    setAviso({ tipo: "danger", mensaje });
   }
+}
 
   return (
     <main className="bg-light py-5">

@@ -9,7 +9,7 @@ import {
   Row,
 } from "react-bootstrap";
 import { Link } from "react-router-dom";
-import { generarHash } from "../utils/password";
+import api from "../services/api";
 
 function CrearCuenta() {
   const [formulario, setFormulario] = useState({
@@ -39,70 +39,61 @@ function CrearCuenta() {
     setFormularioValidado(false);
   }
 
-  async function enviarFormulario(e) {
-    e.preventDefault();
+  
+async function enviarFormulario(e) {
+  e.preventDefault();
 
-    setErrorRegistro("");
-    setFormularioValidado(false);
+  setErrorRegistro("");
+  setFormularioValidado(false);
 
-    const nombre = formulario.nombre.trim();
-    const apellido = formulario.apellido.trim();
-    const correo = formulario.correo.trim().toLowerCase();
-    const password = formulario.password;
+  const nombre = formulario.nombre.trim();
+  const apellido = formulario.apellido.trim();
+  const correo = formulario.correo.trim().toLowerCase();
+  const password = formulario.password;
 
-    const soloLetras = /^\p{L}+(?: +\p{L}+)*$/u;
+  const soloLetras = /^\p{L}+(?: +\p{L}+)*$/u;
 
-    if (
-      nombre.length < 2 ||
-      apellido.length < 2 ||
-      !soloLetras.test(nombre) ||
-      !soloLetras.test(apellido)
-    ) {
-      setErrorRegistro("Ingresá un nombre y apellido válidos.");
-      return;
-    }
-    if (password.length < 8 || password.length > 128) {
-      setErrorRegistro("La contraseña debe tener entre 8 y 128 caracteres.");
-      return;
-    }
-    try {
-      const usuarios = JSON.parse(
-        localStorage.getItem("usuariosAlertaBusqueda") || "[]",
-      );
-
-      if (!Array.isArray(usuarios)) {
-        throw new Error("Datos de usuarios inválidos");
-      }
-
-      const existe = usuarios.some((usuario) => usuario.correo === correo);
-
-      if (existe) {
-        setErrorRegistro("Este correo ya está registrado.");
-        return;
-      }
-
-      const { salt, hash } = await generarHash(password);
-
-      const nuevoUsuario = {
-        nombre,
-        apellido,
-        correo,
-        salt,
-        passwordHash: hash,
-      };
-
-      localStorage.setItem(
-        "usuariosAlertaBusqueda",
-        JSON.stringify([...usuarios, nuevoUsuario]),
-      );
-
-      setFormularioValidado(true);
-    } catch (error) {
-      console.error("Error al guardar la cuenta:", error);
-      setErrorRegistro("No se pudo guardar la cuenta.");
-    }
+  if (
+    nombre.length < 2 ||
+    apellido.length < 2 ||
+    !soloLetras.test(nombre) ||
+    !soloLetras.test(apellido)
+  ) {
+    setErrorRegistro("Ingresá un nombre y apellido válidos.");
+    return;
   }
 
+  if (password.length < 8 || password.length > 128) {
+    setErrorRegistro("La contraseña debe tener entre 8 y 128 caracteres.");
+    return;
+  }
+
+  try {
+    await api.post("/users", {
+      nombre,
+      apellido,
+      correo,
+      password,
+    });
+
+    setFormularioValidado(true);
+    setFormulario({
+      nombre: "",
+      apellido: "",
+      correo: "",
+      password: "",
+    });
+  } catch (error) {
+    const mensaje = error.response?.data?.message;
+
+    setErrorRegistro(
+      Array.isArray(mensaje)
+        ? mensaje.join(" ")
+        : mensaje || "No se pudo crear la cuenta."
+    );
+  }
+}
+   
   return (
     <main className="bg-light py-5">
       <Container>
@@ -185,7 +176,7 @@ function CrearCuenta() {
 
                   {formularioValidado && (
                     <Alert variant="info" className="mt-4 mb-0">
-                      Formulario completo.
+                      Cuenta creada correctamente. Ya podés iniciar sesión.
                     </Alert>
                   )}
 
